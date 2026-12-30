@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>StereoDepth – Stereo Vision Depth Estimator</title>
+<meta name="claude:search" content="StereoDepth is an engineering dashboard that estimates scene depth from a left and right stereo camera image. You upload a stereo pair or load a sample, enter baseline and focal length, and it runs block-matching disparity, depth = focal × baseline / disparity, colour maps, a hover depth inspector, a Three.js point cloud and exports. Dark theme. Similar to OpenCV StereoSGBM demos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{--bg:#0d1220;--pn:#131b2f;--pn2:#18223a;--ln:#27324f;--tx:#e7ecf7;--mu:#8e9bb8;--ac:#4f8cff;--ac2:#27d3c3;--wn:#f2b84b;--er:#ff6b6b;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#1a2750 0,var(--bg) 60%) fixed,var(--bg);color:var(--tx);font:14px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+header{padding:22px clamp(14px,3vw,32px) 6px;max-width:1500px;margin:auto}
+h1{font-size:clamp(22px,3.2vw,32px);font-weight:600;margin:0;letter-spacing:-.01em}h1 small{display:block;font-size:14px;font-weight:400;color:var(--mu);margin-top:2px}
+main{max-width:1500px;margin:auto;padding:12px clamp(14px,3vw,32px) 40px;display:grid;gap:16px;grid-template-columns:minmax(300px,380px) 1fr;grid-template-areas:"in in""cal dis""ctl dep""pc pc""inf inf"}
+@media(max-width:900px){main{grid-template-columns:1fr;grid-template-areas:"in""cal""ctl""dis""dep""pc""inf"}}
+section{background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:16px;min-width:0}
+h2{font-size:15px;font-weight:600;margin:0 0 12px}h3{font-size:13px;font-weight:600;margin:14px 0 6px;color:var(--mu)}
+p.n{color:var(--mu);font-size:12.5px;margin:8px 0 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.two{grid-template-columns:1fr}}
+.slot{position:relative;border:1.5px dashed var(--ln);border-radius:8px;min-height:190px;display:grid;place-items:center;background:var(--pn2);cursor:pointer;overflow:hidden;transition:border-color .2s}
+.slot:hover,.slot.dr{border-color:var(--ac)}.slot canvas{display:none;width:100%;height:auto}.slot.has canvas{display:block}.slot.has .ph{display:none}
+.ph{color:var(--mu);text-align:center;padding:12px}.ph b{display:block;color:var(--tx);font-size:15px}
+.bt{position:absolute;right:8px;bottom:8px;display:none;gap:6px}.slot.has .bt{display:flex}
+.lb{position:absolute;left:8px;top:8px;font-size:12px;background:#0009;padding:1px 8px;border-radius:99px}
+button,.b{font:inherit;font-weight:500;color:var(--tx);background:var(--pn2);border:1px solid var(--ln);border-radius:7px;padding:7px 12px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{border-color:var(--ac)}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ac2);outline-offset:1px}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff}button.p:hover{background:#6aa0ff}button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+label{display:block;font-size:12.5px;color:var(--mu);margin-bottom:9px}label .u{float:right;font-size:11.5px}
+input[type=number],select{width:100%;margin-top:3px;background:var(--bg);color:var(--tx);border:1px solid var(--ln);border-radius:6px;padding:6px 8px;font:inherit;font-family:"IBM Plex Mono",monospace;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--ac);margin:4px 0 0}label output{float:right;color:var(--tx);font-family:"IBM Plex Mono",monospace}
+.ck{display:flex;gap:8px;align-items:center;color:var(--tx)}
+canvas.m{width:100%;height:auto;border-radius:8px;background:#0a0e1a;cursor:crosshair;display:block;touch-action:none}
+.lg{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--mu)}.lg canvas{flex:1;height:12px;border-radius:6px}
+.rd{margin-top:8px;font-family:"IBM Plex Mono",monospace;font-size:12.5px;background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:7px 10px;min-height:34px}
+.tabs{display:inline-flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden;margin-bottom:10px}.tabs button{border:0;border-radius:0;background:transparent}.tabs button.on{background:var(--ac)}
+.bar{height:6px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:12px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ac),var(--ac2));transition:width .2s}
+#pt{font-size:12px;color:var(--mu);margin-top:4px;min-height:18px}
+.m1{border-left:3px solid var(--ac);background:var(--pn2);padding:7px 10px;border-radius:0 6px 6px 0;margin-top:8px;font-size:13px}.m1.err{border-color:var(--er)}.m1.warn{border-color:var(--wn)}.m1.ok{border-color:var(--ac2)}
+#gl{height:min(62vh,480px);min-height:300px;border-radius:8px;overflow:hidden;background:#0a0e1a}#gl canvas{display:block}
+table{width:100%;border-collapse:collapse;font-size:13px}td{padding:4px 0;border-bottom:1px solid var(--ln);vertical-align:top}td:first-child{color:var(--mu);width:46%}td:last-child{font-family:"IBM Plex Mono",monospace;font-size:12.5px}
+.hid{display:none!important}
+.tp td:first-child{width:auto;color:var(--tx);white-space:nowrap}.tp th{text-align:left;font-weight:500;color:var(--mu);font-size:12px;padding:4px 10px 4px 0;white-space:nowrap}.tp td{padding-right:10px;white-space:nowrap}.tp tr[data-i]{cursor:pointer}.tp tr.on td{background:#4f8cff22}.tp button{padding:0 8px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.s_ok{color:var(--ac2)}.s_verify,.s_manual{color:var(--wn)}.s_rejected{color:var(--er)}.cap{font-size:12px;color:var(--mu);margin:0 0 4px}.m1:empty{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><h1>StereoDepth<small>Estimate distance from a stereo camera pair using disparity matching: Z = f · B / d</small></h1></header>
+<main>
+<section style="grid-area:in"><h2>Image input</h2>
+<div class="two">
+<div class="slot" data-s="L" tabindex="0"><span class="lb">Left</span><canvas></canvas><div class="ph"><b>Left camera image</b>Drop a file or click · JPG, PNG, WEBP</div><div class="bt"><button data-a="up">Replace</button><button data-a="rm">Remove</button></div><input type="file" hidden accept="image/jpeg,image/png,image/webp"></div>
+<div class="slot" data-s="R" tabindex="0"><span class="lb">Right</span><canvas></canvas><div class="ph"><b>Right camera image</b>Drop a file or click · JPG, PNG, WEBP</div><div class="bt"><button data-a="up">Replace</button><button data-a="rm">Remove</button></div><input type="file" hidden accept="image/jpeg,image/png,image/webp"></div>
+</div>
+<div class="row"><button id="smp">Load sample stereo pair</button></div>
+<p class="n">The sample is a synthetic scene rendered with known depths (floor, wall, box, sphere) at f = 600 px and B = 65 mm, so results can be checked.</p></section>
+
+<section style="grid-area:cal"><h2>Camera calibration</h2>
+<div class="two"><label>Baseline<span class="u"></span><input id="b" type="number" min="0" step="any" value="65"></label><label>Unit<select id="bu"><option>mm</option><option>cm</option></select></label>
+<label>Focal length<span class="u">px</span><input id="f" type="number" min="0" step="any" value="600"></label><span></span>
+<label>Image width<span class="u">px</span><input id="w" type="number" disabled placeholder="auto"></label><label>Image height<span class="u">px</span><input id="h" type="number" disabled placeholder="auto"></label></div>
+<h3>Optional intrinsics and distortion</h3>
+<div class="two"><label>Principal point cx<span class="u">px</span><input id="cx" type="number" step="any" placeholder="width / 2"></label><label>Principal point cy<span class="u">px</span><input id="cy" type="number" step="any" placeholder="height / 2"></label>
+<label>Radial k1<input id="k1" type="number" step="any" value="0"></label><label>Radial k2<input id="k2" type="number" step="any" value="0"></label></div>
+<div class="row"><label class="b" style="margin:0">Upload calibration (.json)<input id="cal" type="file" accept=".json,application/json" hidden></label></div>
+<p class="n">Accepted keys: baseline_mm, focal_px (or fx), cx, cy, k1, k2 or dist: [k1, k2, …]. Depth accuracy depends directly on these numbers: a 1% focal or baseline error gives a 1% depth error. Use values from a proper calibration (for example OpenCV calibrateCamera and stereoCalibrate).</p></section>
+
+<section style="grid-area:ctl"><h2>Processing controls</h2>
+<div id="par"></div>
+<label class="ck"><input type="checkbox" id="pre" checked>Smooth input (3×3 blur)</label>
+<label class="ck"><input type="checkbox" id="gr" checked>Add gradient term to matching cost</label>
+<div class="row"><button class="p" id="go">Calculate depth</button><button id="re" disabled>Reprocess</button><button id="rs">Reset</button></div>
+<div class="bar"><i id="pb"></i></div><div id="pt"></div><div id="msgs"></div></section>
+
+<section style="grid-area:dis"><h2>Disparity map</h2>
+<label style="max-width:220px">Colour map<select id="cmd"><option>turbo</option><option>viridis</option><option>inferno</option><option>gray</option></select></label>
+<canvas class="m" id="cd" width="16" height="9"></canvas>
+<div class="lg"><span id="dl0">0 px</span><canvas id="lgd" width="256" height="1"></canvas><span id="dl1">max px</span></div>
+<p class="n">Disparity is the horizontal shift of a point between the two images. Larger values (warm colours) are closer. Dark pixels were rejected as unreliable.</p>
+<div class="row"><button data-x="dpng">Export disparity PNG</button></div></section>
+
+<section style="grid-area:dep"><h2>Depth visualization</h2>
+<div class="tabs"><button class="on" data-v="2">2D depth map</button><button data-v="3">3D point cloud</button></div>
+<div id="v2"><label style="max-width:220px">Colour map<select id="cmz"><option>turbo</option><option>viridis</option><option>inferno</option><option>gray</option></select></label>
+<canvas class="m" id="cz" width="16" height="9"></canvas>
+<div class="lg"><span id="zl0">far</span><canvas id="lgz" width="256" height="1"></canvas><span id="zl1">near</span></div>
+<div class="rd" id="rd">Hover or tap the depth or disparity map to read a pixel.</div>
+<div class="row"><button data-x="zpng">Export depth PNG</button><button data-x="csv">Export depth CSV</button></div></div>
+<div id="v3" class="hid"><div class="two"><label>Point density<span class="u">every n-th pixel</span><input id="dn" type="range" min="1" max="8" value="2"></label>
+<label>Point colour<select id="cc"><option value="d">Depth colour map</option><option value="rgb">Left image colour</option></select></label></div>
+<div id="gl"></div><div class="row"><button id="foc">Focus on selected point</button><button id="rv">Reset view</button></div><div class="m1" id="i3"></div><div id="w3"></div><p class="n">Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to pan. Units are metres.</p>
+<div class="row"><button data-x="ply">Export point cloud (PLY)</button></div></div></section>
+
+<section style="grid-area:pc"><h2>Point correspondence</h2>
+<div class="two"><div><p class="cap">Left image (rectified)</p><canvas class="m" id="pl" width="16" height="9"></canvas></div><div><p class="cap">Right image (rectified)</p><canvas class="m" id="pr" width="16" height="9"></canvas></div></div>
+<div class="row"><button id="adj">Adjust right match</button><button id="am">Auto-match again</button><button id="rmv">Remove active point</button><button id="clr">Clear all points</button></div>
+<p class="n" id="hint"></p><p class="n" id="cs"></p><div class="m1" id="pn"></div><div id="pt2" style="margin-top:10px"></div>
+<p class="n">Click either image to add a point, or click the 3D cloud. Right-image selections search back along the same epipolar row to find the corresponding left-image point. Each point is searched only along its own row (the epipolar line, since the images are rectified) with patch correlation, then checked against the disparity map and a reverse match. Coordinates are in the rectified images at the original resolution, so they equal your input pixels when no distortion is entered. Rejected and low-confidence matches are flagged, and rejected points get no depth until you set the match yourself.</p></section>
+<section style="grid-area:inf"><h2>Processing information</h2><div id="inf"><p class="n">Results and the camera parameters used will appear here.</p></div>
+<div class="row"><button data-x="json">Export JSON report</button></div>
+<p class="n">Accuracy depends on calibration, image quality, camera synchronisation and stereo matching. Depth error grows with the square of distance, and objects without texture cannot be matched.</p></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const S={img:{L:null,R:null},out:null,pts:[],act:null,nid:0,adj:false,base:null},T={};let DL=null;
+try{(window.claude?window.claude.use("downloads"):Promise.resolve(null)).then(x=>DL=x).catch(()=>{})}catch(e){}
+const dims=o=>[o.naturalWidth||o.width,o.naturalHeight||o.height];
+const P=[["procW","Processing width","px",320,960,160,480],["nd","Disparity search range","px",16,128,16,64],["bs","Matching block size","px",3,21,2,9],["uq","Uniqueness ratio","%",0,30,1,8],["lr","Left–right tolerance","px",0,5,1,1],["sp","Speckle filter strength","",0,8,1,3],["md","Maximum depth","m",1,50,1,10]];
+$("#par").innerHTML=P.map(p=>`<label>${p[1]} <output id="o_${p[0]}">${p[6]}</output><input type="range" id="${p[0]}" min="${p[3]}" max="${p[4]}" step="${p[5]}" value="${p[6]}"></label>`).join("");
+P.forEach(p=>$("#"+p[0]).oninput=e=>$("#o_"+p[0]).textContent=e.target.value);
+function msg(t,c){const d=document.createElement("div");d.className="m1 "+(c||"");d.textContent=t;$("#msgs").append(d)}
+const tick=(p,t)=>{$("#pb").style.width=p+"%";$("#pt").textContent=t||"";return new Promise(r=>setTimeout(r))};
+function show(s){const o=S.img[s],sl=$(`.slot[data-s=${s}]`),c=sl.querySelector("canvas");if(o){const[w,h]=dims(o);c.width=360;c.height=Math.round(360*h/w);c.getContext("2d").drawImage(o,0,0,c.width,c.height)}sl.classList.toggle("has",!!o)}
+function setImg(s,o){S.img[s]=o;S.pts=[];S.act=null;S.adj=false;if(S.out)sync();if(s=="L"&&o){const[w,h]=dims(o);$("#w").value=w;$("#h").value=h}show(s);$("#msgs").innerHTML="";const{L,R}=S.img;if(L&&R){const a=dims(L),b=dims(R);if(a[0]!=b[0]||a[1]!=b[1])msg(`Image sizes differ (${a[0]}×${a[1]} vs ${b[0]}×${b[1]}). Both images must share one resolution from the same rig.`,"err")}}
+function load(s,f){if(!f)return;if(!/^image\/(jpeg|png|webp)$/.test(f.type)){msg("Unsupported file type. Use JPG, PNG or WEBP.","err");return}const i=new Image();i.onload=()=>setImg(s,i);i.onerror=()=>msg("This image could not be read.","err");i.src=URL.createObjectURL(f)}
+$$(".slot").forEach(sl=>{const s=sl.dataset.s,inp=sl.querySelector("input");
+sl.onclick=e=>{const a=e.target.dataset.a;if(a=="rm"){setImg(s,null);return}inp.click()};
+sl.onkeydown=e=>{if(e.key=="Enter")inp.click()};inp.onchange=()=>{load(s,inp.files[0]);inp.value=""};
+sl.ondragover=e=>{e.preventDefault();sl.classList.add("dr")};sl.ondragleave=()=>sl.classList.remove("dr");
+sl.ondrop=e=>{e.preventDefault();sl.classList.remove("dr");load(s,e.dataTransfer.files[0])}});
+$("#cal").onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),g=(...k)=>{for(const x of k)if(j[x]!=null)return j[x]},set=(id,v)=>{if(v!=null&&isFinite(v))$("#"+id).value=v};
+let m=j.camera_matrix||j.K;const d=j.dist||j.distortion||[];
+if(g("baseline_mm")!=null){$("#bu").value="mm";set("b",g("baseline_mm"))}else if(j.baseline_cm!=null){$("#bu").value="cm";set("b",j.baseline_cm)}else set("b",g("baseline"));
+set("f",g("focal_px","fx","focal")??(m&&m[0][0]));set("cx",g("cx")??(m&&m[0][2]));set("cy",g("cy")??(m&&m[1][2]));set("k1",g("k1")??d[0]);set("k2",g("k2")??d[1]);
+$("#msgs").innerHTML="";msg("Calibration loaded. Check the values before processing.","ok")}catch(x){msg("Calibration file is not valid JSON.","err")}e.target.value=""};
+function mkSample(){const W=480,H=320,N=W*H,dm=new Float32Array(N),hs=(x,y)=>{const v=Math.sin(x*12.9898+y*78.233)*43758.5453;return v-Math.floor(v)};
+const mk=()=>{const c=document.createElement("canvas");c.width=W;c.height=H;return c},cl=mk(),cr=mk(),xl=cl.getContext("2d"),xr=cr.getContext("2d"),il=xl.createImageData(W,H),ir=xr.createImageData(W,H);
+for(let i=0;i<N;i++){const v=70+hs(i%W+9,i/W|0)*110;ir.data.set([v,v*.95,v*1.05,255],i*4)}
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){let d=17.7,c=[70,100,150];if(y>200){d=17.7+(y-200)*.2;c=[115,115,120]}
+if(x>90&&x<200&&y>110&&y<250){d=35.5;c=[225,130,50]}if(x>235&&x<300&&y>70&&y<150){d=24;c=[150,205,90]}
+const dx=x-340,dy=y-185,q=dx*dx+dy*dy;if(q<4900){d=28+12*Math.sqrt(1-q/4900);c=[60,190,190]}
+const t=.45+.8*(.6*hs(x,y)+.4*hs((x>>2)+500,(y>>2)+500)),i=y*W+x;dm[i]=d;il.data.set([c[0]*t,c[1]*t,c[2]*t,255],i*4)}
+const ix=Array.from({length:N},(_,i)=>i).sort((a,b)=>dm[a]-dm[b]);
+for(const i of ix){const x=i%W,y=i/W|0,u=x-Math.round(dm[i]);if(u>=0)for(let k=0;k<3;k++)ir.data[(y*W+u)*4+k]=il.data[i*4+k]}
+xl.putImageData(il,0,0);xr.putImageData(ir,0,0);return[cl,cr]}
+$("#smp").onclick=()=>{const[l,r]=mkSample();setImg("L",l);setImg("R",r);$("#b").value=65;$("#bu").value="mm";$("#f").value=600;$("#cx").value=240;$("#cy").value=160;$("#k1").value=0;$("#k2").value=0;msg("Sample pair loaded with matching calibration. Press Calculate depth.","ok")};
+function cmap(n,t){t=Math.min(1,Math.max(0,t));if(n=="gray")return[t*255,t*255,t*255];
+if(n=="turbo"){const v=[1,t,t*t,t*t*t],w=[v[2]*v[2],v[3]*v[2]],d=(a,b)=>Math.max(0,Math.min(255,255*(v[0]*a[0]+v[1]*a[1]+v[2]*a[2]+v[3]*a[3]+w[0]*b[0]+w[1]*b[1])));
+return[d([.13572138,4.6153926,-42.66032258,132.13108234],[-152.94239396,59.28637943]),d([.09140261,2.19418839,4.84296658,-14.18503333],[4.27729857,2.82956604]),d([.1066733,12.64194608,-60.58204836,110.36276771],[-89.90310912,27.34824973])]}
+const st=n=="viridis"?[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]]:[[0,0,4],[87,16,110],[188,55,84],[249,142,9],[252,255,164]],p=t*4,i=Math.min(3,p|0),f=p-i,a=st[i],b=st[i+1];return[0,1,2].map(k=>a[k]+(b[k]-a[k])*f)}
+function legend(id,cm){const c=$(id),x=c.getContext("2d");for(let i=0;i<256;i++){const r=cmap(cm,i/255);x.fillStyle=`rgb(${r})`;x.fillRect(i,0,1,1)}}
+function paint(id,arr,lo,hi,cm,inv){const o=S.out,c=$(id);c.width=o.W;c.height=o.H;const x=c.getContext("2d"),im=x.createImageData(o.W,o.H);
+for(let i=0;i<arr.length;i++){const v=arr[i];let r=[18,22,36];if(v===v){let t=(v-lo)/(hi-lo);r=cmap(cm,inv?1-t:t)}im.data.set([r[0],r[1],r[2],255],i*4)}x.putImageData(im,0,0)}
+function render(){const o=S.out;if(!o)return;sync();legend("#lgd",$("#cmd").value);legend("#lgz",$("#cmz").value);
+$("#dl0").textContent=(o.dlo/o.s).toFixed(1)+" px";$("#dl1").textContent=(o.dhi/o.s).toFixed(1)+" px";$("#zl0").textContent="far "+(o.zhi/1000).toFixed(2)+" m";$("#zl1").textContent="near "+(o.zlo/1000).toFixed(2)+" m";if(T.on)cloud()}
+$("#cmd").onchange=$("#cmz").onchange=render;
+function prep(o,W,H,f,cx,cy,k1,k2,pre){const c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d",{willReadFrequently:true});x.drawImage(o,0,0,W,H);let d=x.getImageData(0,0,W,H).data;
+if(k1||k2){const q=new Uint8ClampedArray(d.length);for(let y=0;y<H;y++)for(let X=0;X<W;X++){const u=(X-cx)/f,v=(y-cy)/f,r2=u*u+v*v,k=1+k1*r2+k2*r2*r2,sx=u*k*f+cx,sy=v*k*f+cy,x0=Math.floor(sx),y0=Math.floor(sy);if(x0<0||y0<0||x0>=W-1||y0>=H-1)continue;const fx=sx-x0,fy=sy-y0;
+for(let h=0;h<4;h++){const i=(y0*W+x0)*4+h;q[(y*W+X)*4+h]=(d[i]*(1-fx)+d[i+4]*fx)*(1-fy)+(d[i+W*4]*(1-fx)+d[i+W*4+4]*fx)*fy}}d=q}
+let g=new Float32Array(W*H);for(let i=0;i<g.length;i++)g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+if(pre){const t=new Float32Array(g.length),u=new Float32Array(g.length);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;t[i]=(g[i-(x>0)]+g[i]+g[i+(x<W-1)])/3}for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;u[i]=(t[i-(y>0?W:0)]+t[i]+t[i+(y<H-1?W:0)])/3}g=u}
+const gx=new Float32Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;gx[i]=g[i+(x<W-1)]-g[i-(x>0)]}return{g,gx,rgba:d}}
+const pct=(a,p)=>a[Math.min(a.length-1,Math.max(0,Math.round(p*(a.length-1))))];
+async function run(){$("#msgs").innerHTML="";$("#go").disabled=$("#re").disabled=true;
+try{const{L,R}=S.img;if(!L||!R)throw"Upload both a left and a right image first, or load the sample pair.";
+const[w,h]=dims(L),[w2,h2]=dims(R);if(w!=w2||h!=h2)throw`Image sizes differ (${w}×${h} vs ${w2}×${h2}). Use images with the same resolution from the same rig.`;
+const f=+$("#f").value,Bv=+$("#b").value;if(!(f>0))throw"Focal length must be a positive number of pixels.";if(!(Bv>0))throw"Baseline must be greater than zero.";
+const B=Bv*($("#bu").value=="cm"?10:1),cx0=+$("#cx").value||w/2,cy0=+$("#cy").value||h/2,k1=+$("#k1").value||0,k2=+$("#k2").value||0,p={};P.forEach(q=>p[q[0]]=+$("#"+q[0]).value);
+const pre=$("#pre").checked,gr=$("#gr").checked,W=Math.min(p.procW,w),s=W/w,H=Math.round(h*s),N=W*H,D=Math.min(p.nd,W-2),r=(p.bs-1)>>1,fs=f*s,cx=cx0*s,cy=cy0*s,t0=performance.now();
+if(+$("#w").value&&(+$("#w").value!=w))msg("Image size does not match the calibration size.","warn");
+await tick(3,"Rectifying images (lens undistortion)");const A=prep(L,W,H,fs,cx,cy,k1,k2,pre),Bm=prep(R,W,H,fs,cx,cy,k1,k2,pre);
+const warns=[];if(!k1&&!k2)warns.push("No distortion coefficients entered: images are assumed already undistorted and rectified (rows aligned).");
+const rm=g=>{const a=new Float32Array(H);for(let y=0;y<H;y++){let t=0;for(let x=0;x<W;x++)t+=g[y*W+x];a[y]=t/W}return a},ra=rm(A.g),rb=rm(Bm.g);let bd=0,bc=-9;
+for(let dy=-6;dy<=6;dy++){let sa=0,sb=0,sab=0,n=0;for(let y=8;y<H-8;y++){const u=ra[y],v=rb[y+dy];sa+=u;sb+=v;sab+=u*v;n++}let va=0,vb=0;for(let y=8;y<H-8;y++){va+=(ra[y]-sa/n)**2;vb+=(rb[y+dy]-sb/n)**2}const c=(sab-sa*sb/n)/Math.sqrt(va*vb+1e-9);if(c>bc){bc=c;bd=dy}}
+if(bd)warns.push(`Row profiles suggest a vertical offset of about ${Math.abs(bd/s).toFixed(1)} px between images. They may not be rectified, so matches along rows will be unreliable.`);
+const mA=A.g.reduce((a,b)=>a+b,0)/N,mB=Bm.g.reduce((a,b)=>a+b,0)/N;if(Math.abs(mA-mB)/Math.max(mA,mB,1)>.15)warns.push("Brightness differs noticeably between the images: check exposure sync and lighting.");
+const c=new Float32Array(N),I=new Float64Array((W+1)*(H+1)),W1=W+1,m1=new Float32Array(N).fill(1e9),m2=new Float32Array(N).fill(1e9),d1=new Int16Array(N).fill(-9),cm=new Float32Array(N).fill(1e9),cp=new Float32Array(N).fill(1e9),pv=new Float32Array(N).fill(1e9),bm=new Float32Array(N).fill(1e9),bi=new Int16Array(N).fill(-9);
+for(let d=0;d<D;d++){
+for(let i=0;i<N;i++){const x=i%W;c[i]=x>=d?Math.min(Math.abs(A.g[i]-Bm.g[i-d])+(gr?Math.abs(A.gx[i]-Bm.gx[i-d]):0),64):64}
+for(let y=0;y<H;y++){let t=0;for(let x=0;x<W;x++){t+=c[y*W+x];I[(y+1)*W1+x+1]=I[y*W1+x+1]+t}}
+for(let y=0;y<H;y++){const y1=Math.max(0,y-r),y2=Math.min(H-1,y+r);for(let x=d;x<W;x++){const x1=Math.max(0,x-r),x2=Math.min(W-1,x+r),a=(I[(y2+1)*W1+x2+1]-I[y1*W1+x2+1]-I[(y2+1)*W1+x1]+I[y1*W1+x1])/((x2-x1+1)*(y2-y1+1)),i=y*W+x;
+if(a<m1[i]){if(d-d1[i]>1)m2[i]=m1[i];m1[i]=a;d1[i]=d;cm[i]=pv[i];cp[i]=1e9}else{const q=d-d1[i];if(q==1)cp[i]=a;else if(q>1&&a<m2[i])m2[i]=a}
+pv[i]=a;const j=i-d;if(a<bm[j]){bm[j]=a;bi[j]=d}}}
+if(d%4==3)await tick(8+80*d/D,`Matching disparities ${d+1} / ${D}`)}
+await tick(90,"Filtering and computing depth");
+let disp=new Float32Array(N).fill(NaN);
+for(let i=0;i<N;i++){let d=d1[i];if(d<1||m1[i]>=1e9)continue;if(m2[i]<1e9&&m1[i]>m2[i]*(1-p.uq/100))continue;const x=i%W,xr=x-d;if(xr<0||Math.abs(bi[i-d]-d)>p.lr)continue;
+let e=d;if(cm[i]<1e9&&cp[i]<1e9){const q=cm[i]+cp[i]-2*m1[i];if(q>1e-6)e+=Math.max(-.5,Math.min(.5,(cm[i]-cp[i])/(2*q)))}disp[i]=e}
+if(p.sp){const o=disp.slice();for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x,v=disp[i];if(v!==v)continue;let n=0;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const u=disp[i+a*W+b];if((a||b)&&u===u&&Math.abs(u-v)<=1.5)n++}if(n<p.sp)o[i]=NaN}disp=o}
+const Z=new Float32Array(N).fill(NaN),zs=[],ds=[];for(let i=0;i<N;i++){const d=disp[i];if(d!==d)continue;if(d>=.5){const z=fs*B/d;if(z<=p.md*1000){Z[i]=z;zs.push(z);ds.push(d)}}}
+const nv=zs.length,ratio=nv/N;if(nv<50)throw"Too few reliable matches. Check that the images are a rectified stereo pair, increase the disparity range, or lower the uniqueness ratio.";
+const zsort=Float32Array.from(zs).sort(),dsort=Float32Array.from(ds).sort(),zlo=pct(zsort,.02),zhi=pct(zsort,.98),zmed=pct(zsort,.5);
+if(ratio<.15)warns.push("Few pixels matched. The images may not belong to the same stereo setup, or they lack texture.");
+S.out={W,H,s,fs,cx,cy,B,f,w,h,cx0,cy0,k1,k2,disp,Z,rgba:A.rgba,rgbaR:Bm.rgba,gl:A.g,gr:Bm.g,D,zlo,zhi,zmed,dlo:pct(dsort,.02),dhi:pct(dsort,.98),p,pre,gr,nv,ratio,ms:performance.now()-t0,warns,zmin:zsort[0],zmax:zsort[nv-1],zmean:zs.reduce((a,b)=>a+b,0)/nv};
+mkBase();S.pts.forEach(p=>match(p));render();info();warns.forEach(t=>msg(t,"warn"));msg(`Done in ${(S.out.ms/1000).toFixed(1)} s. ${(ratio*100).toFixed(0)}% of pixels have a reliable depth.`,"ok");T.fresh=true;if(T.on)cloud();await tick(100,"")}
+catch(e){msg(typeof e=="string"?e:"Processing failed: "+e.message,"err");await tick(0,"")}
+$("#go").disabled=false;$("#re").disabled=!S.out}
+function info(){const o=S.out,r=(a,b)=>`<tr><td>${a}</td><td>${b}</td></tr>`,m=x=>(x/1000).toFixed(2)+" m",err=(o.zmed**2*.25/(o.fs*o.B)/10).toFixed(1);
+$("#inf").innerHTML="<table>"+r("Baseline",o.B+" mm")+r("Focal length",o.f+" px (processing: "+o.fs.toFixed(1)+" px)")+r("Principal point",`${o.cx0.toFixed(1)}, ${o.cy0.toFixed(1)} px`)+r("Distortion k1, k2",o.k1+", "+o.k2)+r("Image size",o.w+"×"+o.h+" px, processed at "+o.W+"×"+o.H)+r("Algorithm","Block matching on SAD + gradient cost, left–right check, uniqueness test, sub-pixel parabola fit")+r("Disparity range",`0–${Math.min(o.p.nd,o.W-2)} px, block ${o.p.bs}×${o.p.bs}`)+r("Reliable pixels",(o.ratio*100).toFixed(1)+"% ("+o.nv+")")+r("Depth range",m(o.zmin)+" – "+m(o.zmax))+r("Median / mean depth",m(o.zmed)+" / "+m(o.zmean))+r("Uncertainty at median depth","±"+err+" cm for a ±0.25 px disparity error")+r("Processing time",(o.ms/1000).toFixed(2)+" s")+"</table>"}
+function init3(){if(T.r)return true;if(!window.THREE||!THREE.OrbitControls){msg("The 3D library failed to load, so the point cloud is unavailable.","err");return false}
+const el=$("#gl");T.r=new THREE.WebGLRenderer({antialias:true});T.r.setPixelRatio(Math.min(devicePixelRatio,2));el.append(T.r.domElement);T.sc=new THREE.Scene();T.cam=new THREE.PerspectiveCamera(55,1,.02,500);T.ct=new THREE.OrbitControls(T.cam,T.r.domElement);T.ct.enableDamping=true;pick3();
+new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;if(w){T.r.setSize(w,h);T.cam.aspect=w/h;T.cam.updateProjectionMatrix()}}).observe(el);
+(function l(){requestAnimationFrame(l);if(T.on){T.ct.update();T.r.render(T.sc,T.cam)}})();return true}
+function cloud(){const o=S.out;if(!o||!T.r)return;const st=+$("#dn").value,rgb=$("#cc").value=="rgb",n=Math.ceil(o.H/st)*Math.ceil(o.W/st),Pp=new Float32Array(n*3),C=new Float32Array(n*3),IX=new Int32Array(n);let k=0;
+for(let y=0;y<o.H;y+=st)for(let x=0;x<o.W;x+=st){const i=y*o.W+x,z=o.Z[i];if(z!==z)continue;const m=z/1000;IX[k]=i;const q=pt3(o,x,y,z);Pp[k*3]=q[0];Pp[k*3+1]=-q[1];Pp[k*3+2]=-q[2];
+const c=rgb?[o.rgba[i*4],o.rgba[i*4+1],o.rgba[i*4+2]]:cmap($("#cmz").value,(o.zhi-z)/(o.zhi-o.zlo));C.set([c[0]/255,c[1]/255,c[2]/255],k*3);k++}
+if(T.pts){T.sc.remove(T.pts);T.pts.geometry.dispose()}T.pos=Pp.slice(0,k*3);T.idx=IX.slice(0,k);const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.BufferAttribute(Pp.slice(0,k*3),3));g.setAttribute("color",new THREE.BufferAttribute(C.slice(0,k*3),3));
+T.pts=new THREE.Points(g,new THREE.PointsMaterial({size:1.5+st*.5,sizeAttenuation:false,vertexColors:true}));T.sc.add(T.pts);
+if(T.fresh){T.cam.position.set(0,.15,.3);T.ct.target.set(0,0,-o.zmed/1000);T.fresh=false}}
+$("#dn").oninput=$("#cc").onchange=cloud;
+$$(".tabs button").forEach(b=>b.onclick=()=>{$$(".tabs button").forEach(x=>x.classList.toggle("on",x==b));const three=b.dataset.v=="3";$("#v2").classList.toggle("hid",three);$("#v3").classList.toggle("hid",!three);T.on=three;if(three&&init3()){cloud();mk3()}else if(!three)sync()});
+["#cd","#cz"].forEach(id=>{const c=$(id),f=e=>{const o=S.out;if(!o)return;const r=c.getBoundingClientRect(),x=Math.min(o.W-1,Math.max(0,(e.clientX-r.left)/r.width*o.W|0)),y=Math.min(o.H-1,Math.max(0,(e.clientY-r.top)/r.height*o.H|0)),i=y*o.W+x,d=o.disp[i],z=o.Z[i];
+$("#rd").textContent=`x ${Math.round(x/o.s)}  y ${Math.round(y/o.s)}  |  disparity ${d!==d?"invalid":(d/o.s).toFixed(2)+" px"}  |  depth ${z!==z?"invalid or out of range":(z/1000).toFixed(3)+" m ("+(z/10).toFixed(1)+" cm)"}`};c.onpointermove=c.onpointerdown=f});
+function save(name,data){if(!DL){msg("File saving is not available in this view. Open the artifact in claude.ai to export.","warn");return}DL.save({filename:name,data}).catch(e=>{if(e&&e.code!="declined")msg("Export failed: "+(e.message||e.code),"err")})}
+$$("[data-x]").forEach(b=>b.onclick=()=>{const o=S.out;if(!o){msg("Calculate depth before exporting.","err");return}const k=b.dataset.x;
+if(k=="dpng"||k=="zpng")$(k=="dpng"?"#cd":"#cz").toBlob(bl=>save(k=="dpng"?"disparity_map.png":"depth_map.png",bl));
+else if(k=="csv"){const L=["x_px,y_px,disparity_px,depth_m"];for(let i=0;i<o.Z.length;i++){const z=o.Z[i];if(z===z)L.push(`${((i%o.W)/o.s).toFixed(1)},${((i/o.W|0)/o.s).toFixed(1)},${(o.disp[i]/o.s).toFixed(3)},${(z/1000).toFixed(4)}`)}save("depth_values.csv",L.join("\n"))}
+else if(k=="ply"){const V=[];for(let i=0;i<o.Z.length;i++){const z=o.Z[i];if(z!==z)continue;const m=z/1000,x=i%o.W,y=i/o.W|0;V.push(`${((x-o.cx)*m/o.fs).toFixed(4)} ${(-(y-o.cy)*m/o.fs).toFixed(4)} ${(-m).toFixed(4)} ${o.rgba[i*4]} ${o.rgba[i*4+1]} ${o.rgba[i*4+2]}`)}
+save("pointcloud.ply.txt",`ply\nformat ascii 1.0\nelement vertex ${V.length}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n`+V.join("\n"));msg("Saved as pointcloud.ply.txt (plain-text PLY). Rename it to .ply to open it in MeshLab or CloudCompare.","ok")}
+else save("stereo_report.json",JSON.stringify({camera:{baseline_mm:o.B,focal_px:o.f,cx:o.cx0,cy:o.cy0,k1:o.k1,k2:o.k2,image_width:o.w,image_height:o.h},processing:{width:o.W,height:o.H,scale:o.s,parameters:o.p,smoothing:o.pre,gradient_cost:o.gr,seconds:o.ms/1e3},results:{reliable_pixel_ratio:o.ratio,depth_min_m:o.zmin/1e3,depth_max_m:o.zmax/1e3,depth_median_m:o.zmed/1e3,depth_mean_m:o.zmean/1e3},warnings:o.warns,points:S.pts.map(p=>({id:p.id,left_px:[p.ox,p.oy],right_px:isFinite(p.rxg)?[p.rxg/o.s,p.oy]:null,disparity_px:p.d/o.s,depth_m:p.Z/1e3,xyz_m:p.X3,confidence:p.conf,status:p.st,note:p.note})),formula:"Depth = focal_px * baseline / disparity_px"},null,2))});
+
+const SL={ok:"Matched",verify:"Verify",rejected:"Rejected",manual:"Manual"};
+function mkBase(){const o=S.out,m=a=>{const c=document.createElement("canvas");c.width=o.W;c.height=o.H;c.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(a),o.W,o.H),0,0);return c};S.base={L:m(o.rgba),R:m(o.rgbaR)}}
+function zn(a,x,y,b,u,v,h,W){let sa=0,sb=0,saa=0,sbb=0,sab=0,n=0;for(let j=-h;j<=h;j++){const i=(y+j)*W+x,k=(v+j)*W+u;for(let t=-h;t<=h;t++){const p=a[i+t],q=b[k+t];sa+=p;sb+=q;saa+=p*p;sbb+=q*q;sab+=p*q;n++}}const ma=sa/n,mb=sb/n,va=saa/n-ma*ma,vb=sbb/n-mb*mb;return va<4||vb<4?-2:(sab/n-ma*mb)/Math.sqrt(va*vb)}
+function geo(p,x,y){const o=S.out;if(p.st=="rejected"||!isFinite(p.rxg))return;const d=x-p.rxg;if(d<.5){p.note+=` Disparity ${d.toFixed(2)} px is too small or negative: the right point must lie left of the left point.`;p.st="rejected";return}
+const Z=o.fs*o.B/d;p.d=d;p.Z=Z;if(Z>o.p.md*1000)p.note+=" Beyond the maximum depth setting.";p.X3=pt3(o,x,y,Z)}
+function match(p){const o=S.out,W=o.W,h=6,x=Math.round(p.ox*o.s),y=Math.round(p.oy*o.s),ok=x>=h&&y>=h&&x<W-h&&y<o.H-h;
+Object.assign(p,{st:"rejected",note:"",conf:0,c1:NaN,mg:NaN,lr:null,ag:null,d:NaN,Z:NaN,X3:null,rxg:NaN});
+if(p.man){const r=Math.min(W-1,Math.max(0,p.mxo*o.s)),u=Math.round(r),inb=ok&&u>=h&&u<W-h;p.rxg=r;p.c1=inb?zn(o.gl,x,y,o.gr,u,y,h,W):NaN;p.conf=p.c1>0?p.c1:0;p.st="manual";
+p.note="Manual match"+(!inb?" (no patch check near the border).":p.c1<-1?", low texture so it cannot be verified.":`, patch ZNCC ${p.c1.toFixed(2)}${p.c1<.6?" (weak, check the position)":""}.`);return geo(p,x,y)}
+if(!ok){p.note="Too close to the image border for a patch match. Place the point further inside or set the match manually.";return}
+const D=o.D,z=new Float32Array(D).fill(-3);let b=-1,bz=-3;for(let d=0;d<D&&x-d>=h;d++){const v=zn(o.gl,x,y,o.gr,x-d,y,h,W);z[d]=v;if(v>bz){bz=v;b=d}}
+if(b<0||bz<-1){p.note="Low texture around this pixel, so no reliable match exists. Pick a textured point or set the match manually.";return}
+const d0=o.disp[y*W+x],seed=d0===d0;let dm=b,um=false;if(seed){const di=Math.round(d0);if(di>=0&&di<D&&z[di]>=bz-.05){dm=di;um=true}}
+let s2=-3;for(let d=0;d<D;d++)if(Math.abs(d-dm)>1&&z[d]>s2)s2=z[d];
+let dd=um?d0:dm;if(!um&&dm>0&&dm<D-1&&z[dm-1]>-2&&z[dm+1]>-2){const q=z[dm-1]-2*z[dm]+z[dm+1];if(q<0)dd+=Math.max(-.5,Math.min(.5,.5*(z[dm-1]-z[dm+1])/q))}
+p.c1=z[dm];p.mg=p.c1-s2;const rx=x-dm;let bk=0,bv=-3;for(let k=-2;k<=2;k++){const u=x+k;if(u<h||u>=W-h)continue;const v=zn(o.gr,rx,y,o.gl,u,y,h,W);if(v>bv){bv=v;bk=k}}
+p.lr=Math.abs(bk)<=1;p.ag=seed?Math.abs(dd-d0)<=1.5:false;p.rxg=x-dd;
+p.conf=Math.max(0,p.c1)*(.6+.4*Math.min(1,Math.max(0,p.mg)/.15))*(p.ag?1:.75)*(p.lr?1:.6);
+p.st=p.conf>=.7&&p.lr&&p.ag?"ok":p.conf>=.45?"verify":"rejected";
+if(!seed)p.note="No valid disparity at this pixel in the disparity map (occluded, textureless or filtered), so this match comes from local search only. Verify it.";
+else if(!p.ag)p.note=`Local match disagrees with the disparity map (${dd.toFixed(1)} vs ${d0.toFixed(1)} px).`;
+else if(!p.lr)p.note="The reverse (right-to-left) check failed.";
+if(p.st=="rejected")p.note=(p.note||"Match confidence is too low.")+" Adjust the match manually.";
+geo(p,x,y)}
+function addPt(x,y){const o=S.out,id=++S.nid,p={id,col:`hsl(${(id*137.5)%360},85%,60%)`,ox:x/o.s,oy:y/o.s};S.pts.push(p);S.act=id;match(p);sync()}
+function addPtRight(x,y){
+const o=S.out,W=o.W,H=o.H,h=6;
+x=Math.min(W-h-1,Math.max(h,Math.round(x)));
+y=Math.min(H-h-1,Math.max(h,Math.round(y)));
+let bestD=-1,best=-3,second=-3;
+for(let d=0;d<o.D&&x+d<W-h;d++){
+const score=zn(o.gr,x,y,o.gl,x+d,y,h,W);
+if(score>best){second=best;best=score;bestD=d}
+else if(score>second)second=score;
+}
+if(bestD<0||best<-1){
+$("#hint").textContent="No reliable matching point could be found to the left of this right-image location. Try a textured area or create a left point and use Adjust right match.";
+return;
+}
+const id=++S.nid,p={id,col:`hsl(${(id*137.5)%360},85%,60%)`,ox:(x+bestD)/o.s,oy:y/o.s,man:true,mxo:x/o.s};
+S.pts.push(p);S.act=id;match(p);
+if(best<.45){p.st="verify";p.note=`Selected from the right image, but the reverse match is low-confidence (patch correlation ${best.toFixed(2)}). Check this correspondence.`}
+else p.note=`Selected from the right image using reverse stereo matching (patch correlation ${best.toFixed(2)}).`;
+sync();
+}
+function mark(c,x,y,p,hl){const w=c.getBoundingClientRect().width,k=w?c.width/w:1,t=c.getContext("2d"),a=p.id==S.act,r=(a?9:7)*k;x+=.5;y+=.5;
+for(const[col,lw]of[["#000",4.5],[p.col,2]]){t.strokeStyle=col;t.lineWidth=lw*k;t.setLineDash(hl?[3*k,3*k]:[]);t.beginPath();t.arc(x,y,r,0,7);t.moveTo(x-r*1.8,y);t.lineTo(x+r*1.8,y);t.moveTo(x,y-r*1.8);t.lineTo(x,y+r*1.8);t.stroke()}
+t.setLineDash([]);if(a){t.strokeStyle="#fff";t.lineWidth=k;t.beginPath();t.arc(x,y,r+3.5*k,0,7);t.stroke()}
+t.font=`600 ${12*k}px "IBM Plex Sans",sans-serif`;t.lineWidth=3*k;t.strokeStyle="#000";t.fillStyle=p.col;const q=p.id+(p.st=="verify"?"?":"");t.strokeText(q,x+r+2*k,y-r);t.fillText(q,x+r+2*k,y-r)}
+function marks(id){const o=S.out,c=$(id),r=id=="#pr";for(const p of S.pts){const y=Math.round(p.oy*o.s);if(r){if(isFinite(p.rxg))mark(c,p.rxg,y,p,p.st=="rejected")}else mark(c,Math.round(p.ox*o.s),y,p,false)}}
+function drawPc(){const o=S.out,B=S.base;if(!o||!B)return;[["#pl",B.L],["#pr",B.R]].forEach(([id,b])=>{const c=$(id);if(c.width!=o.W||c.height!=o.H){c.width=o.W;c.height=o.H}c.getContext("2d").drawImage(b,0,0)});
+const a=S.pts.find(p=>p.id==S.act);if(a){const x=$("#pr").getContext("2d"),y=Math.round(a.oy*o.s)+.5;x.strokeStyle=a.col;x.globalAlpha=.5;x.lineWidth=1;x.setLineDash([6,6]);x.beginPath();x.moveTo(0,y);x.lineTo(o.W,y);x.stroke();x.setLineDash([]);x.globalAlpha=1}
+marks("#pl");marks("#pr")}
+function mk3(){if(!T.sc)return;if(!T.mg){T.mg=new THREE.Group();T.sc.add(T.mg)}T.mg.children.forEach(m=>{m.material.map.dispose();m.material.dispose()});T.mg.clear();const o=S.out;if(!o)return;
+for(const p of S.pts){if(!sh(p))continue;const a=p.id==S.act,c=document.createElement("canvas");c.width=c.height=128;const x=c.getContext("2d"),g=x.createRadialGradient(64,64,8,64,64,62);g.addColorStop(0,p.col.replace("hsl(","hsla(").replace(")",",.75)"));g.addColorStop(1,p.col.replace("hsl(","hsla(").replace(")",",0)"));x.fillStyle=g;x.beginPath();x.arc(64,64,62,0,7);x.fill();
+const r=a?31:26;x.beginPath();x.arc(64,64,r,0,7);x.lineWidth=11;x.strokeStyle="#000";x.stroke();x.lineWidth=6;x.strokeStyle="#fff";x.stroke();x.fillStyle=p.col;x.fill();x.fillStyle="#000";x.font="bold 34px sans-serif";x.textAlign="center";x.textBaseline="middle";x.fillText(p.id,64,67);
+const m=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,depthWrite:false,transparent:true}));m.position.set(p.X3[0],-p.X3[1],-p.X3[2]);const markerDepth=Math.max(.01,Math.abs(p.X3[2]));m.scale.setScalar(Math.max(.018,markerDepth*(a?.045:.035)));m.renderOrder=999;T.mg.add(m)}}
+function calS(o){return"Calibration: "+(o.k1||o.k2?"lens distortion corrected (k1, k2)":"no distortion coefficients, images assumed rectified")+"; baseline "+o.B+" mm, focal length "+o.f+" px"+(o.warns.length?`; ${o.warns.length} processing warning(s), see messages`:"; no processing warnings")}
+function tbl(){const o=S.out,el=$("#pt2");$("#cs").textContent=o?calS(o):"";
+if(!o||!S.pts.length){el.innerHTML="";$("#pn").textContent="";$("#hint").textContent=o?"Click either image to place a point.":"Calculate depth first, then place points on the left image.";return}
+$("#hint").textContent=S.adj?"Click the right image to place the match for the active point. It is snapped to the epipolar row.":"";const f=(v,n)=>v==null||v!==v?"–":v.toFixed(n);
+el.innerHTML='<div style="overflow-x:auto"><table class="tp"><tr><th>ID<th>Left x, y (px)<th>Right x, y (px)<th>Disparity (px)<th>Depth (m)<th>X, Y, Z (m)<th>Confidence<th>Status<th></tr>'+S.pts.map(p=>`<tr data-i="${p.id}"${p.id==S.act?' class="on"':""}><td><span class="sw" style="background:${p.col}"></span>${p.id}<td>${f(p.ox,1)}, ${f(p.oy,1)}<td>${isFinite(p.rxg)?f(p.rxg/o.s,1)+", "+f(p.oy,1):"–"}<td>${f(p.d/o.s,2)}<td>${f(p.Z/1000,3)}<td>${p.X3?p.X3.map(v=>v.toFixed(3)).join(", "):"–"}<td>${(p.conf*100).toFixed(0)}%<td class="s_${p.st}">${SL[p.st]}<td><button data-r="${p.id}" aria-label="Remove point ${p.id}">×</button></tr>`).join("")+"</table></div>";
+const a=S.pts.find(p=>p.id==S.act);$("#pn").textContent=a?`Point ${a.id}: ${a.note||"Match passed all checks."}${isFinite(a.c1)&&a.c1>-1?` ZNCC ${a.c1.toFixed(2)}`:""}${a.mg===a.mg&&!a.man?`, peak margin ${a.mg.toFixed(2)}, reverse check ${a.lr?"passed":"failed"}, disparity map ${a.ag?"agrees":"disagrees or has no value"}.`:""}`:""}
+function sync(){const o=S.out;if(!o)return;paint("#cd",o.disp,o.dlo,o.dhi,$("#cmd").value,false);paint("#cz",o.Z,o.zlo,o.zhi,$("#cmz").value,true);drawPc();marks("#cd");marks("#cz");tbl();mk3();info3()}
+function adjUI(){$("#adj").textContent=S.adj?"Cancel adjusting":"Adjust right match";$("#pr").style.cursor=S.adj?"copy":"crosshair"}
+function rm(id){S.pts=S.pts.filter(p=>p.id!=id);if(S.act==id){S.act=S.pts.length?S.pts[S.pts.length-1].id:null;S.adj=false;adjUI()}sync()}
+const gxy=(e,c)=>{const r=c.getBoundingClientRect(),k=c.width/r.width;return[(e.clientX-r.left)*k,(e.clientY-r.top)*k,k]};
+$("#pl").onclick=e=>{const o=S.out;if(!o){tbl();return}const[gx,gy,k]=gxy(e,e.currentTarget),h=S.pts.find(p=>Math.hypot(p.ox*o.s-gx,p.oy*o.s-gy)<10*k);if(h){S.act=h.id;sync()}else addPt(Math.min(o.W-1,Math.max(0,Math.round(gx))),Math.min(o.H-1,Math.max(0,Math.round(gy))))};
+$("#pr").onclick=e=>{
+const o=S.out;if(!o)return;
+const[gx,gy,k]=gxy(e,e.currentTarget),x=Math.min(o.W-1,Math.max(0,Math.round(gx))),y=Math.min(o.H-1,Math.max(0,Math.round(gy)));
+const p=S.pts.find(q=>q.id==S.act);
+if(S.adj&&p){
+p.man=true;p.mxo=x/o.s;match(p);
+if(Math.abs(y-Math.round(p.oy*o.s))>3)p.note+=" The click was off the epipolar line, so the match was snapped to the same row.";
+S.adj=false;adjUI();sync();return;
+}
+const h=S.pts.find(q=>isFinite(q.rxg)&&Math.hypot(q.rxg-x,q.oy*o.s-y)<10*k);
+if(h){S.act=h.id;sync();return;}
+addPtRight(x,y);
+};
+$("#adj").onclick=()=>{if(S.act==null){$("#hint").textContent="Select a point first.";return}S.adj=!S.adj;adjUI();sync()};
+$("#am").onclick=()=>{const p=S.pts.find(q=>q.id==S.act);if(p){p.man=false;match(p);sync()}};
+$("#rmv").onclick=()=>{if(S.act!=null)rm(S.act)};
+$("#clr").onclick=()=>{S.pts=[];S.act=null;S.adj=false;adjUI();sync()};
+$("#pt2").onclick=e=>{const r=e.target.closest("[data-r]");if(r){rm(+r.dataset.r);return}const t=e.target.closest("tr[data-i]");if(t){S.act=+t.dataset.i;sync()}};
+function pick3(){const el=T.r.domElement;let d0=null;el.addEventListener("pointerdown",e=>d0=[e.clientX,e.clientY,performance.now()]);
+el.addEventListener("pointerup",e=>{if(!d0||Math.hypot(e.clientX-d0[0],e.clientY-d0[1])>4||performance.now()-d0[2]>600)return;const o=S.out;if(!o||!T.pos)return;const r=el.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,v=new THREE.Vector3(),sc=()=>[(v.x*.5+.5)*r.width-mx,(.5-v.y*.5)*r.height-my];
+let best=-1,bd=196;for(const p of S.pts){if(!sh(p))continue;v.set(p.X3[0],-p.X3[1],-p.X3[2]).project(T.cam);const[dx,dy]=sc(),q=dx*dx+dy*dy;if(q<bd){bd=q;best=p.id}}
+if(best>=0){S.act=best;sync();return}
+let bi=-1,bs=144;const P=T.pos;for(let i=0;i<P.length;i+=3){v.set(P[i],P[i+1],P[i+2]).project(T.cam);if(v.z>1||v.z<-1)continue;const[dx,dy]=sc(),q=dx*dx+dy*dy;if(q<144&&q+30*(v.z+1)<bs){bs=q+30*(v.z+1);bi=i/3}}
+if(bi>=0){const px=T.idx[bi];addPt(px%o.W,px/o.W|0)}})}
+
+const pt3=(o,x,y,Z)=>[(x-o.cx)*Z/o.fs/1000,(y-o.cy)*Z/o.fs/1000,Z/1000];
+const sh=p=>Array.isArray(p.X3)&&p.X3.length===3&&p.X3.every(Number.isFinite)&&(["ok","manual","verify"].includes(p.st));
+function info3(){const o=S.out,a=S.pts.find(p=>p.id==S.act),i=$("#i3"),w=$("#w3"),f=(v,n)=>v.toFixed(n);w.innerHTML="";
+if(o)for(const p of S.pts)if(!sh(p)){const d=document.createElement("div");d.className="m1 warn";d.textContent=`Point ${p.id}: ${p.st=="verify"?"low-confidence match":p.st=="rejected"?"match rejected":"no 3D position"}, so no 3D marker is shown. ${p.note}`;w.append(d)}
+if(!o||!a){i.textContent=o?"Select a point in either image or in the cloud to see its 3D coordinates.":"";return}
+if(!sh(a)){i.textContent=`Point ${a.id}: no reliable 3D position yet. Verify or adjust the match.`;return}
+const[X,Y,Z]=a.X3,x=Math.round(a.ox*o.s),y=Math.round(a.oy*o.s),cz=o.Z[y*o.W+x],st=+$("#dn").value,inC=cz===cz&&x%st==0&&y%st==0;
+i.innerHTML=`<b>Point ${a.id}</b> (${SL[a.st]}) · pixel L ${f(a.ox,1)}, ${f(a.oy,1)} · R ${f(a.rxg/o.s,1)}, ${f(a.oy,1)}<br>Disparity ${f(a.d/o.s,2)} px · confidence ${(a.conf*100).toFixed(0)}%<br>X ${f(X,3)} m · Y ${f(Y,3)} m · Z ${f(Z,3)} m (left-camera frame: X right, Y down, Z forward)<br>Distance from camera: ${f(Math.hypot(X,Y,Z),3)} m<br>Three.js position (${f(X,3)}, ${f(-Y,3)}, ${f(-Z,3)}) comes from the same transform as the cloud. ${cz===cz?`Depth map at this pixel: ${f(cz/1000,3)} m${inC?"; this pixel is drawn in the cloud at the current density.":"; the density setting skips this pixel in the cloud."}`:"The depth map has no value at this pixel."} Rectified rig: extrinsics reduce to a ${f(o.B,1)} mm baseline along X.`}
+$("#foc").onclick=()=>{if(!T.r)$('.tabs button[data-v="3"]').click();const a=S.pts.find(p=>p.id==S.act);if(!T.r)return;if(!a||!sh(a)){$("#i3").textContent="Select a reliably matched point first, then focus on it.";return}
+const t=new THREE.Vector3(a.X3[0],-a.X3[1],-a.X3[2]),d=T.cam.position.clone().sub(T.ct.target);if(d.length()<1e-6)d.set(0,.2,1);d.setLength(Math.max(.25,a.X3[2]*.35));T.ct.target.copy(t);T.cam.position.copy(t).add(d);T.ct.update()};
+$("#rv").onclick=()=>{T.fresh=true;cloud()};
+$("#go").onclick=$("#re").onclick=run;
+$("#rs").onclick=()=>{S.out=null;S.base=null;["L","R"].forEach(s=>setImg(s,null));P.forEach(p=>{$("#"+p[0]).value=p[6];$("#o_"+p[0]).textContent=p[6]});$("#b").value=65;$("#bu").value="mm";$("#f").value=600;["#w","#h","#cx","#cy"].forEach(i=>$(i).value="");$("#k1").value=$("#k2").value=0;
+tbl();info3();T.mg&&T.mg.clear();["#cd","#cz","#pl","#pr"].forEach(i=>{$(i).width=16;$(i).height=9;$(i).getContext("2d").clearRect(0,0,16,9)});if(T.pts){T.sc.remove(T.pts);T.pts=null}$("#inf").innerHTML='<p class="n">Results and the camera parameters used will appear here.</p>';$("#rd").textContent="Hover or tap the depth or disparity map to read a pixel.";$("#re").disabled=true;tick(0,"")};
+</script></body></html>
